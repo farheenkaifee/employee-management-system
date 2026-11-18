@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 import api from "../services/api";
 
@@ -13,7 +12,17 @@ const emptyForm = {
   designation: "",
 };
 
+const getStoredUser = () => {
+  try {
+    return JSON.parse(localStorage.getItem("user") || "{}");
+  } catch {
+    return {};
+  }
+};
+
 export default function Employees() {
+  const user = getStoredUser();
+  const userRole = String(user?.role || "").toLowerCase();
   const [employees, setEmployees] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [search, setSearch] = useState("");
@@ -167,12 +176,11 @@ export default function Employees() {
           <p>Manage employee records and accounts.</p>
         </div>
 
-        <button
-          className="employee-primary-btn"
-          onClick={openAddForm}
-        >
-          + Add Employee
-        </button>
+        {["admin", "hr"].includes(userRole) && (
+          <button onClick={openAddForm}>
+            + Add Employee
+          </button>
+        )}
       </div>
 
       {error && (

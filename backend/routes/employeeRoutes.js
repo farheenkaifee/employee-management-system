@@ -13,7 +13,12 @@ const protect = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-router.post("/", protect, authorizeRoles("admin", "hr"), createEmployee);
+router.post(
+  "/",
+  protect,
+  authorizeRoles("admin", "hr"),
+  createEmployee
+);
 
 router.get("/", protect, authorizeRoles("admin", "hr"), getEmployees);
 

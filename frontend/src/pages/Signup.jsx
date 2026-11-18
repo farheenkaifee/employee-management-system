@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../services/api";
@@ -11,6 +10,7 @@ export default function Signup() {
     email: "",
     password: "",
     confirmPassword: "",
+    secretCode: "",
   });
 
   const [error, setError] = useState("");
@@ -44,6 +44,7 @@ export default function Signup() {
         name: formData.name,
         email: formData.email,
         password: formData.password,
+        secretCode: formData.secretCode,
       });
 
       alert("Account created successfully! Please log in.");
@@ -64,7 +65,8 @@ export default function Signup() {
       <div className="auth-card">
         <h1>Create Account</h1>
         <p className="auth-subtitle">
-          Register as an employee to access PeopleDesk.
+          Create your PeopleDesk account. Use an admin code
+          only if you are setting up the first administrator.
         </p>
 
         {error && <p className="auth-error">{error}</p>}
@@ -110,6 +112,16 @@ export default function Signup() {
             onChange={handleChange}
             minLength={6}
             required
+          />
+
+          <label>Admin Secret Code (Optional)</label>
+
+          <input
+            type="password"
+            name="secretCode"
+            placeholder="Enter secret code if registering as Admin"
+            value={formData.secretCode}
+            onChange={handleChange}
           />
 
           <button type="submit" disabled={loading}>

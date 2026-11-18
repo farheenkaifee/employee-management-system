@@ -1,0 +1,231 @@
+
+/* Documents Page */
+
+.documents-page {
+  color: #16355d;
+  width: 100%;
+}
+
+/* Heading */
+
+.documents-heading {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.documents-heading h1 {
+  color: #16355d;
+  font-size: 25px;
+  margin-bottom: 8px;
+}
+
+.documents-heading p {
+  color: #64748b;
+  font-size: 13px;
+}
+
+/* Document Card */
+
+.document-card {
+  background-color: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.document-card h2 {
+  color: #16355d;
+  font-size: 18px;
+  margin-bottom: 15px;
+}
+
+/* Upload Form */
+
+.document-upload-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+
+/* Select Box */
+
+.document-upload-form select,
+ .document-upload-form input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #d4dce6;
+  border-radius: 6px;
+  background-color: white;
+  color: #16355d;
+  /* font-size: 13px; */
+  cursor: pointer;
+}
+
+.document-upload-form select:focus {
+  outline: none;
+  border-color: #2875bb;
+}
+
+.document-upload-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: bold;
+  color: #334155;
+}
+
+.document-upload-form input,
+.document-upload-form select {
+  padding: 10px;
+  border: 1px solid #d4dce6;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.document-upload-form button {
+  background-color: #16355d;
+  color: white;
+  border: none;
+  padding: 10px 18px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.document-upload-form button:hover {
+  background-color: #214a79;
+}
+
+/* Document List */
+
+.document-list-heading {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 15px;
+}
+
+.document-list-heading h2 {
+  font-size: 18px;
+  margin: 0;
+}
+
+.document-filters {
+  display: flex;
+  gap: 10px;
+}
+
+.document-filters input,
+.document-filters select {
+  padding: 9px;
+  border: 1px solid #d4dce6;
+  border-radius: 6px;
+}
+
+/* Document Table */
+
+.document-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.document-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.document-table th {
+  background-color: #e9eef4;
+  color: #16355d;
+  padding: 12px;
+}
+
+.document-table td {
+  padding: 12px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #334155;
+}
+
+.document-table button {
+  background-color: white;
+  color: #16355d;
+  border: 1px solid #d4dce6;
+  padding: 7px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+/* Document Actions */
+
+.document-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.document-reject-btn {
+  color: #b42318 !important;
+}
+
+/* Document Status */
+
+.document-status {
+  padding: 5px 10px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.document-status-pending {
+  background-color: #fff5df;
+  color: #946200;
+}
+
+.document-status-verified {
+  background-color: #e8f7ee;
+  color: #187443;
+}
+
+.document-status-rejected {
+  background-color: #fff0ef;
+  color: #b42318;
+}
+
+/* Messages */
+
+.document-alert {
+  padding: 12px;
+  margin-bottom: 15px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.document-error {
+  background-color: #fef2f2;
+  color: #b42318;
+}
+
+.document-success {
+  background-color: #ecfdf3;
+  color: #166534;
+}
+
+/* Mobile View */
+
+@media screen and (max-width: 768px) {
+  .document-upload-form {
+    grid-template-columns: 1fr;
+  }
+
+  .documents-heading,
+  .document-list-heading {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .document-filters {
+    flex-direction: column;
+  }
+}

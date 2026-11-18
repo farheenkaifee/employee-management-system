@@ -4,6 +4,6 @@
 
 // PORT=5000
 
-// MONGO_URI=mongodb+srv://<USERNAME>:<PASSWORD>@<CLUSTER>.mongodb.net/employee_management
+// MONGO_URI=mongodb+srv://farheenmongo_db_user:rino@000@cluster0.tlbuhrc.mongodb.net/
 
 // JWT_SECRET=your_super_secret_key_change_later

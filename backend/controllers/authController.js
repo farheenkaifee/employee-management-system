@@ -10,9 +10,10 @@ const generateToken = (userId) => {
   );
 };
 
+
 const registerUser = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password, secretCode } = req.body;
 
     if (!name || !email || !password) {
       return res.status(400).json({
@@ -20,7 +21,11 @@ const registerUser = async (req, res) => {
       });
     }
 
-    const existingUser = await User.findOne({ email });
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const existingUser = await User.findOne({
+      email: normalizedEmail,
+    });
 
     if (existingUser) {
       return res.status(400).json({
@@ -28,20 +33,41 @@ const registerUser = async (req, res) => {
       });
     }
 
+    let role = "employee";
+
+    // Admin registration using secret code
+    if (secretCode) {
+      if (!process.env.ADMIN_SIGNUP_CODE ||
+          secretCode !== process.env.ADMIN_SIGNUP_CODE) {
+        return res.status(403).json({
+          message: "Invalid admin secret code",
+        });
+      }
+
+      const existingAdmin = await User.findOne({
+        role: "admin",
+      });
+
+      if (existingAdmin) {
+        return res.status(403).json({
+          message: "Admin account already exists. Contact the existing administrator.",
+        });
+      }
+
+      role = "admin";
+    }
+
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = await User.create({
       name,
-      email,
+      email: normalizedEmail,
       password: hashedPassword,
-      role: "employee",
+      role,
     });
 
-    const token = generateToken(user._id);
-
     res.status(201).json({
-      message: "User registered successfully",
-      token,
+      message: "Account registered successfully",
       user: {
         id: user._id,
         name: user.name,
@@ -51,18 +77,14 @@ const registerUser = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("================================");
-    console.error("REGISTRATION ERROR");
-    console.error("Message:", error.message);
-    console.error("Stack:", error.stack);
-    console.error("================================");
+    console.error("REGISTRATION ERROR:", error);
 
     res.status(500).json({
       message: "Server error",
-      error: error.message,
     });
   }
 };
+
 
 
 const loginUser = async (req, res) => {

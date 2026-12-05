@@ -1,268 +1,190 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../services/api";
 
-const initialForm = {
-  leaveType: "Casual Leave",
-  startDate: "",
-  endDate: "",
-  reason: "",
-};
+const initialForm = { leaveType: "Casual", startDate: "", endDate: "", reason: "" };
+
+function readUser() {
+  try { return JSON.parse(localStorage.getItem("user") || "{}"); }
+  catch { return {}; }
+}
+
+function formatDate(value) {
+  if (!value) return "—";
+  return new Date(value).toLocaleDateString("en-IN", {
+    day: "2-digit", month: "short", year: "numeric", timeZone: "UTC",
+  });
+}
+
+function employeeName(leave) {
+  const employee = leave.employee;
+  if (employee) {
+    const name = [employee.firstName, employee.lastName].filter(Boolean).join(" ");
+    return name || employee.employeeId || "Employee";
+  }
+  return leave.appliedBy?.name || "User";
+}
 
 export default function Leaves() {
+  const user = readUser();
+  const role = String(user.role || "employee").toLowerCase();
+  const isReviewer = role === "admin" || role === "hr";
   const [leaves, setLeaves] = useState([]);
   const [form, setForm] = useState(initialForm);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [updatingId, setUpdatingId] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-
-  const user = JSON.parse(localStorage.getItem("user") || "{}");
-  const role = String(user.role || "").toLowerCase();
-  const isAdmin = role === "admin" || role === "hr manager";
 
   const loadLeaves = useCallback(async () => {
     setLoading(true);
     setError("");
-
     try {
-      const response = await api.get("/leaves");
-      const data = response.data;
-
-      setLeaves(
-        Array.isArray(data) ? data : data.leaves || data.data || []
-      );
+      const { data } = await api.get("/leaves");
+      setLeaves(Array.isArray(data?.leaves) ? data.leaves : []);
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "Could not load leave requests. Check your backend API."
-      );
-    } finally {
-      setLoading(false);
-    }
+      setError(err.response?.data?.message || "Could not load leave requests. Please try again.");
+    } finally { setLoading(false); }
   }, []);
 
-  useEffect(() => {
-    loadLeaves();
-  }, [loadLeaves]);
+  useEffect(() => { loadLeaves(); }, [loadLeaves]);
 
-  const handleChange = (e) => {
-    setForm((previous) => ({
-      ...previous,
-      [e.target.name]: e.target.value,
-    }));
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setForm((old) => ({ ...old, [name]: value }));
   };
 
-  const submitLeave = async (e) => {
-    e.preventDefault();
-    setError("");
-    setMessage("");
-
-    if (form.endDate < form.startDate) {
-      setError("End date cannot be earlier than start date.");
-      return;
-    }
+  const submitLeave = async (event) => {
+    event.preventDefault();
+    setError(""); setMessage("");
+    if (form.startDate < today) return setError("Leave cannot be applied for a past date.");
+    if (form.endDate < form.startDate) return setError("End date cannot be earlier than start date.");
+    if (!form.reason.trim()) return setError("Please enter a reason for your leave.");
 
     setSubmitting(true);
-
     try {
-      await api.post("/leaves", form);
-      setMessage("Leave request submitted successfully.");
+      const { data } = await api.post("/leaves", { ...form, reason: form.reason.trim() });
+      setMessage(data.message || "Leave request submitted successfully.");
       setForm(initialForm);
       await loadLeaves();
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "Could not submit leave request. Check your backend API."
-      );
-    } finally {
-      setSubmitting(false);
-    }
+      setError(err.response?.data?.message || "Could not submit leave request. Please try again.");
+    } finally { setSubmitting(false); }
   };
 
   const updateStatus = async (leaveId, status) => {
-    setError("");
-    setMessage("");
-
+    setError(""); setMessage(""); setUpdatingId(leaveId);
     try {
-      await api.patch(`/leaves/${leaveId}/status`, { status });
-      setMessage(`Leave request ${status.toLowerCase()} successfully.`);
+      const { data } = await api.put(`/leaves/${leaveId}/review`, { status });
+      setMessage(data.message || `Leave ${status.toLowerCase()} successfully.`);
       await loadLeaves();
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "Could not update leave status. Check your permissions and API."
-      );
-    }
+      setError(err.response?.data?.message || "Could not update leave status.");
+    } finally { setUpdatingId(""); }
   };
 
-  const filteredLeaves = leaves.filter((leave) => {
-    const query = search.toLowerCase();
+  const counts = useMemo(() => ({
+    total: leaves.length,
+    pending: leaves.filter((item) => item.status === "Pending").length,
+    approved: leaves.filter((item) => item.status === "Approved").length,
+    rejected: leaves.filter((item) => item.status === "Rejected").length,
+  }), [leaves]);
 
-    return [
-      leave.employee?.name,
-      leave.employeeName,
-      leave.leaveType,
-      leave.reason,
-      leave.status,
-    ].some((value) => String(value || "").toLowerCase().includes(query));
-  });
-
-  const getDate = (value) => {
-    if (!value) return "—";
-    return new Date(value).toLocaleDateString();
-  };
+  const filteredLeaves = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return leaves.filter((leave) => {
+      const matchesStatus = statusFilter === "All" || leave.status === statusFilter;
+      const searchable = [employeeName(leave), leave.employee?.employeeId, leave.leaveType, leave.reason, leave.status, leave.appliedBy?.email];
+      return matchesStatus && searchable.some((value) => String(value || "").toLowerCase().includes(query));
+    });
+  }, [leaves, search, statusFilter]);
 
   return (
     <div className="leaves-page">
       <div className="leaves-heading">
         <div>
           <h1>Leave Management</h1>
-          <p>Apply for leave and track requests.</p>
+          <p>{isReviewer ? "Apply for your own leave and manage organisation leave requests." : "Apply for leave and track your requests."}</p>
         </div>
       </div>
 
-      {error && <div className="leave-alert leave-error">{error}</div>}
-      {message && <div className="leave-alert leave-success">{message}</div>}
+      {error && <div className="leave-alert leave-error" role="alert">{error}</div>}
+      {message && <div className="leave-alert leave-success" role="status">{message}</div>}
 
-      {!isAdmin && (
-        <section className="leave-card">
-          <h2>Apply for Leave</h2>
+      <section className="leave-card">
+        <h2>Apply for Leave</h2>
+        <form className="leave-form" onSubmit={submitLeave}>
+          <label>Leave Type
+            <select name="leaveType" value={form.leaveType} onChange={handleChange} required>
+              <option value="Casual">Casual Leave</option>
+              <option value="Sick">Sick Leave</option>
+              <option value="Earned">Earned Leave</option>
+              <option value="Unpaid">Unpaid Leave</option>
+            </select>
+          </label>
+          <label>Start Date
+            <input type="date" name="startDate" value={form.startDate} min={today} onChange={handleChange} required />
+          </label>
+          <label>End Date
+            <input type="date" name="endDate" value={form.endDate} min={form.startDate || today} onChange={handleChange} required />
+          </label>
+          <label className="leave-reason">Reason
+            <textarea name="reason" value={form.reason} onChange={handleChange} rows={3} maxLength={1000} placeholder="Enter the reason for your leave" required />
+          </label>
+          <button type="submit" disabled={submitting}>{submitting ? "Submitting..." : "Submit Leave Request"}</button>
+        </form>
+      </section>
 
-          <form className="leave-form" onSubmit={submitLeave}>
-            <label>
-              Leave Type
-              <select
-                name="leaveType"
-                value={form.leaveType}
-                onChange={handleChange}
-                required
-              >
-                <option>Casual Leave</option>
-                <option>Sick Leave</option>
-                <option>Earned Leave</option>
-                <option>Unpaid Leave</option>
-              </select>
-            </label>
-
-            <label>
-              Start Date
-              <input
-                type="date"
-                name="startDate"
-                value={form.startDate}
-                min={new Date().toISOString().slice(0, 10)}
-                onChange={handleChange}
-                required
-              />
-            </label>
-
-            <label>
-              End Date
-              <input
-                type="date"
-                name="endDate"
-                value={form.endDate}
-                min={form.startDate || new Date().toISOString().slice(0, 10)}
-                onChange={handleChange}
-                required
-              />
-            </label>
-
-            <label className="leave-reason">
-              Reason
-              <textarea
-                name="reason"
-                value={form.reason}
-                onChange={handleChange}
-                rows={3}
-                placeholder="Enter the reason for your leave"
-                required
-              />
-            </label>
-
-            <button type="submit" disabled={submitting}>
-              {submitting ? "Submitting..." : "Submit Leave Request"}
-            </button>
-          </form>
-        </section>
-      )}
+      <div className="dashboard-stats-grid leave-summary-grid">
+          <div className="dashboard-stat-card"><div className="dashboard-stat-icon">📋</div><div><p>{isReviewer ? "Total Requests" : "My Requests"}</p><h2>{counts.total}</h2></div></div>
+          <div className="dashboard-stat-card"><div className="dashboard-stat-icon">⌛</div><div><p>Pending</p><h2>{counts.pending}</h2></div></div>
+          <div className="dashboard-stat-card"><div className="dashboard-stat-icon">✓</div><div><p>Approved</p><h2>{counts.approved}</h2></div></div>
+          <div className="dashboard-stat-card"><div className="dashboard-stat-icon">✕</div><div><p>Rejected</p><h2>{counts.rejected}</h2></div></div>
+      </div>
 
       <section className="leave-card">
         <div className="leave-list-heading">
-          <h2>{isAdmin ? "Employee Leave Requests" : "My Leave Requests"}</h2>
-
-          <input
-            type="search"
-            placeholder="Search requests..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          <h2>{isReviewer ? "Organisation Leave Requests" : "My Leave Requests"}</h2>
+          <div className="leave-filters">
+            <input type="search" placeholder="Search requests..." value={search} onChange={(event) => setSearch(event.target.value)} />
+            <select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+              <option value="All">All statuses</option><option value="Pending">Pending</option><option value="Approved">Approved</option><option value="Rejected">Rejected</option>
+            </select>
+          </div>
         </div>
 
-        {loading ? (
-          <p>Loading leave requests...</p>
-        ) : filteredLeaves.length === 0 ? (
-          <p className="leave-muted">
-            {error ? "Unable to retrieve leave requests." : "No leave requests found."}
-          </p>
+        {loading ? <p className="leave-muted">Loading leave requests...</p> : filteredLeaves.length === 0 ? (
+          <p className="leave-muted">{error ? "Unable to retrieve leave requests." : "No leave requests found."}</p>
         ) : (
           <div className="leave-table-scroll">
             <table className="leave-table">
-              <thead>
-                <tr>
-                  {isAdmin && <th>Employee</th>}
-                  <th>Leave Type</th>
-                  <th>Start Date</th>
-                  <th>End Date</th>
-                  <th>Reason</th>
-                  <th>Status</th>
-                  {isAdmin && <th>Actions</th>}
-                </tr>
-              </thead>
-
-              <tbody>
-                {filteredLeaves.map((leave) => (
-                  <tr key={leave._id}>
-                    {isAdmin && (
-                      <td>
-                        {leave.employee?.name || leave.employeeName || "—"}
-                      </td>
-                    )}
-                    <td>{leave.leaveType || leave.type || "—"}</td>
-                    <td>{getDate(leave.startDate)}</td>
-                    <td>{getDate(leave.endDate)}</td>
-                    <td>{leave.reason || "—"}</td>
-                    <td>
-                      <span className="leave-status">
-                        {leave.status || "Pending"}
-                      </span>
-                    </td>
-                    {isAdmin && (
-                      <td>
-                        {String(leave.status || "Pending").toLowerCase() ===
-                        "pending" ? (
-                          <div className="leave-actions">
-                            <button
-                              onClick={() => updateStatus(leave._id, "Approved")}
-                            >
-                              Approve
-                            </button>
-                            <button
-                              className="leave-reject-btn"
-                              onClick={() => updateStatus(leave._id, "Rejected")}
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
+              <thead><tr>
+                {isReviewer && <th>Applicant</th>}
+                <th>Leave Type</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Status</th>
+                {isReviewer && <th>Review</th>}
+              </tr></thead>
+              <tbody>{filteredLeaves.map((leave) => {
+                const isOwnRequest = String(leave.appliedBy?._id || leave.appliedBy) === String(user.id || user._id);
+                return <tr key={leave._id}>
+                  {isReviewer && <td><strong>{employeeName(leave)}</strong><small>{leave.employee?.employeeId || leave.appliedBy?.role || ""}</small></td>}
+                  <td>{leave.leaveType} Leave</td><td>{formatDate(leave.startDate)}</td><td>{formatDate(leave.endDate)}</td>
+                  <td>{leave.totalDays || (Math.round((new Date(leave.endDate) - new Date(leave.startDate)) / 86400000) + 1)}</td>
+                  <td>{leave.reason || "—"}</td>
+                  <td><span className={`leave-status leave-status-${String(leave.status || "pending").toLowerCase()}`}>{leave.status || "Pending"}</span>
+                    {leave.reviewRemarks && <small>Remarks: {leave.reviewRemarks}</small>}
+                  </td>
+                  {isReviewer && <td>{leave.status === "Pending" && !isOwnRequest ? (
+                    <div className="leave-actions">
+                      <button type="button" disabled={updatingId === leave._id} onClick={() => updateStatus(leave._id, "Approved")}>{updatingId === leave._id ? "Saving..." : "Approve"}</button>
+                      <button type="button" className="leave-reject-btn" disabled={updatingId === leave._id} onClick={() => updateStatus(leave._id, "Rejected")}>Reject</button>
+                    </div>
+                  ) : isOwnRequest && leave.status === "Pending" ? "Your request" : leave.reviewedBy?.name ? `Reviewed by ${leave.reviewedBy.name}` : "—"}</td>}
+                </tr>;
+              })}</tbody>
             </table>
           </div>
         )}

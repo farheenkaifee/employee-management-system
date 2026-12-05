@@ -61,6 +61,38 @@ export default function Employees() {
     }));
   };
 
+  useEffect(() => {
+  let active = true;
+
+  const loadMyAttendance = async () => {
+    try {
+      setAttendanceLoading(true);
+      setAttendanceError("");
+
+      const response = await api.get("/attendance/my-attendance");
+
+      if (active) {
+        setAttendanceRecords(response.data.attendance || []);
+        setAttendanceMonth(response.data.month || "");
+      }
+    } catch (err) {
+      if (active) {
+        setAttendanceError(
+          err.response?.data?.message || "Unable to load attendance history."
+        );
+      }
+    } finally {
+      if (active) setAttendanceLoading(false);
+    }
+  };
+
+  loadMyAttendance();
+
+  return () => {
+    active = false;
+  };
+}, []);
+
   const openAddForm = () => {
     setForm(emptyForm);
     setEditingId(null);

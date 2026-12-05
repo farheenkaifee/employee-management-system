@@ -1,3 +1,4 @@
+
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
@@ -10,14 +11,20 @@ const generateToken = (userId) => {
   );
 };
 
-
+// REGISTER USER — EVERY NEW USER IS AN EMPLOYEE
 const registerUser = async (req, res) => {
   try {
-    const { name, email, password, secretCode } = req.body;
+    const { name, email, password } = req.body;
 
     if (!name || !email || !password) {
       return res.status(400).json({
         message: "Name, email and password are required",
+      });
+    }
+
+    if (password.length < 6) {
+      return res.status(400).json({
+        message: "Password must contain at least 6 characters",
       });
     }
 
@@ -33,41 +40,18 @@ const registerUser = async (req, res) => {
       });
     }
 
-    let role = "employee";
-
-    // Admin registration using secret code
-    if (secretCode) {
-      if (!process.env.ADMIN_SIGNUP_CODE ||
-          secretCode !== process.env.ADMIN_SIGNUP_CODE) {
-        return res.status(403).json({
-          message: "Invalid admin secret code",
-        });
-      }
-
-      const existingAdmin = await User.findOne({
-        role: "admin",
-      });
-
-      if (existingAdmin) {
-        return res.status(403).json({
-          message: "Admin account already exists. Contact the existing administrator.",
-        });
-      }
-
-      role = "admin";
-    }
-
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = await User.create({
-      name,
+      name: name.trim(),
       email: normalizedEmail,
       password: hashedPassword,
-      role,
+      role: "employee",
+      accountStatus: "Active",
     });
 
-    res.status(201).json({
-      message: "Account registered successfully",
+    return res.status(201).json({
+      message: "Employee account registered successfully",
       user: {
         id: user._id,
         name: user.name,
@@ -79,14 +63,13 @@ const registerUser = async (req, res) => {
   } catch (error) {
     console.error("REGISTRATION ERROR:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Server error",
     });
   }
 };
 
-
-
+// LOGIN USER
 const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -97,7 +80,11 @@ const loginUser = async (req, res) => {
       });
     }
 
-    const user = await User.findOne({ email });
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const user = await User.findOne({
+      email: normalizedEmail,
+    });
 
     if (!user) {
       return res.status(401).json({
@@ -124,7 +111,7 @@ const loginUser = async (req, res) => {
 
     const token = generateToken(user._id);
 
-    res.status(200).json({
+    return res.status(200).json({
       message: "Login successful",
       token,
       user: {
@@ -136,19 +123,13 @@ const loginUser = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("================================");
-    console.error("LOGIN ERROR");
-    console.error("Message:", error.message);
-    console.error("Stack:", error.stack);
-    console.error("================================");
+    console.error("LOGIN ERROR:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Server error",
-      error: error.message,
     });
   }
 };
-
 
 module.exports = {
   registerUser,

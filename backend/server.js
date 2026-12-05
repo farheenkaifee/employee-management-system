@@ -2,6 +2,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const connectDB = require("./config/db");
+const userRoutes = require("./routes/userRoutes");
 
 const app = express();
 app.use(cors());
@@ -15,6 +16,8 @@ app.use("/api/documents", require("./routes/documentRoutes"));
 app.use("/api/leaves", require("./routes/leaveRoutes"));
 app.use("/api/dashboard", require("./routes/dashboardRoutes"));
 app.use("/api/attendance", require("./routes/attendanceRoutes"));
+app.use("/api/users", userRoutes);
+
 
 app.use((req, res) => res.status(404).json({ message: `Route not found: ${req.method} ${req.originalUrl}` }));
 app.use((err, req, res, next) => {

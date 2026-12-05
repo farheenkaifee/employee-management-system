@@ -1,7 +1,8 @@
+
 const Attendance = require("../models/Attendance");
 const Employee = require("../models/Employees");
 
-// Mark attendance
+// Mark attendance - Admin/HR
 const markAttendance = async (req, res) => {
   try {
     const {
@@ -48,21 +49,21 @@ const markAttendance = async (req, res) => {
       markedBy: req.user._id,
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       message: "Attendance marked successfully",
       attendance,
     });
   } catch (error) {
     console.error("MARK ATTENDANCE ERROR:", error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Server error",
       error: error.message,
     });
   }
 };
 
-// Get attendance
+// Get all attendance - Admin/HR
 const getAttendance = async (req, res) => {
   try {
     const { employeeId } = req.query;
@@ -81,21 +82,21 @@ const getAttendance = async (req, res) => {
       .populate("markedBy", "name email role")
       .sort({ date: -1 });
 
-    res.status(200).json({
+    return res.status(200).json({
       count: attendance.length,
       attendance,
     });
   } catch (error) {
     console.error("GET ATTENDANCE ERROR:", error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Server error",
       error: error.message,
     });
   }
 };
 
-// Update attendance
+// Update attendance - Admin/HR
 const updateAttendance = async (req, res) => {
   try {
     const attendance = await Attendance.findById(req.params.id);
@@ -128,21 +129,102 @@ const updateAttendance = async (req, res) => {
         : attendance.checkOut;
 
     attendance.status = status || attendance.status;
+
     attendance.remarks =
       remarks !== undefined ? remarks : attendance.remarks;
 
     await attendance.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       message: "Attendance updated successfully",
       attendance,
     });
   } catch (error) {
     console.error("UPDATE ATTENDANCE ERROR:", error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Server error",
       error: error.message,
+    });
+  }
+};
+
+// Get logged-in employee's own attendance - Employee only
+const getMyAttendance = async (req, res) => {
+  try {
+    const employee = await Employee.findOne({
+      user: req.user._id,
+    }).select("_id employeeId firstName lastName department designation");
+
+    if (!employee) {
+      return res.status(200).json({
+        profileExists: false,
+        count: 0,
+        attendance: [],
+        summary: {
+          present: 0,
+          absent: 0,
+          halfDay: 0,
+          leave: 0,
+        },
+      });
+    }
+
+    // Current month
+    const now = new Date();
+    const monthStart = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      1
+    );
+
+    const nextMonthStart = new Date(
+      now.getFullYear(),
+      now.getMonth() + 1,
+      1
+    );
+
+    const attendance = await Attendance.find({
+      employee: employee._id,
+      date: {
+        $gte: monthStart,
+        $lt: nextMonthStart,
+      },
+    })
+      .select("date checkIn checkOut status remarks")
+      .sort({ date: -1 })
+      .lean();
+
+    const summary = {
+      present: 0,
+      absent: 0,
+      halfDay: 0,
+      leave: 0,
+    };
+
+    attendance.forEach((record) => {
+      if (record.status === "Present") summary.present++;
+      if (record.status === "Absent") summary.absent++;
+      if (record.status === "Half Day") summary.halfDay++;
+      if (record.status === "Leave") summary.leave++;
+    });
+
+    return res.status(200).json({
+      profileExists: true,
+      employee,
+      month: now.toLocaleString("en-US", {
+        month: "long",
+        year: "numeric",
+      }),
+      count: attendance.length,
+      summary,
+      attendance,
+    });
+  } catch (error) {
+    console.error("MY ATTENDANCE ERROR:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to fetch your attendance",
     });
   }
 };
@@ -151,4 +233,5 @@ module.exports = {
   markAttendance,
   getAttendance,
   updateAttendance,
+  getMyAttendance,
 };

@@ -11,18 +11,10 @@ const authorizeRoles = require("../middleware/roleMiddleware");
 
 const router = express.Router();
 
-router.post(
-  "/",
-  protect,
-  applyLeave
-);
+router.post("/", protect, applyLeave);
 
-router.get(
-  "/",
-  protect,
-  authorizeRoles("admin", "hr"),
-  getLeaves
-);
+// The controller returns own requests to employees and all requests to HR/Admin.
+router.get("/", protect, getLeaves);
 
 router.put(
   "/:id/review",
